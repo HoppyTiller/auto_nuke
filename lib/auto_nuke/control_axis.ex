@@ -14,7 +14,7 @@ defmodule AutoNuke.ControlAxis do
     {initial, opts} = Keyword.pop(opts, :initial_value, nil)
     {zero_d, opts} = Keyword.pop(opts, :zero_d, true)
 
-    unless Enum.empty?(opts) do
+    if !Enum.empty?(opts) do
       raise "Unknown options for #{__MODULE__}.new: #{Keyword.keys(opts) |> inspect()}"
     end
 

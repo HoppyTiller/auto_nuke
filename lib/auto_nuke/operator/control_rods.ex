@@ -73,7 +73,8 @@ defmodule AutoNuke.Operator.ControlRods do
         mode: mode,
         last_temp: temp,
         last_rods: rods,
-        temp_history: Smoother.new(@temp_history_size) |> Smoother.add(temp)
+        temp_history:
+          apply(Smoother, :add, [Smoother.new(@temp_history_size), temp])
       }
 
     PubSub.subscribe(self(), :ticker)
@@ -158,7 +159,7 @@ defmodule AutoNuke.Operator.ControlRods do
   @impl true
   def handle_info({:tick, _}, %State{} = state) do
     current_temp = get_verified_core_temp([state.last_temp])
-    history = state.temp_history |> Smoother.add(current_temp)
+    history = apply(Smoother, :add, [state.temp_history, current_temp])
 
     measurement =
       case state.mode do

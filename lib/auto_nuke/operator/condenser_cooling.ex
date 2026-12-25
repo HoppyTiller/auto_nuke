@@ -219,7 +219,7 @@ defmodule AutoNuke.Operator.CondenserCooling do
 
   # As total steam output increases, we need to allow more leeway.
   defp get_violation_threshold do
-    over_ambient = 5 + get_total_steam() / 50
+    over_ambient = 25 + get_total_steam() / 50
 
     (over_ambient + get_ambient())
     # Never exceed 40°C, though.

@@ -45,16 +45,51 @@ defmodule AutoNuke.Operator.SteamFlow do
       }
     end
 
-    def add_power_level(%PL{power_level: old_power, pressure: old_pressure} = pl, amount)
-        when is_integer(amount) and amount >= 1 do
+    def add_power_level(
+      %PL{
+        power_level: old_power,
+        pressure: old_pressure
+      } = pl,
+      amount
+    )
+    when is_integer(amount) and amount >= 1 do
+
       new_power =
         (old_power + amount)
         |> min(pl.max_power_level)
         |> max(@min_power_level)
 
-      new_pressure = old_pressure - (new_power - old_power) * @power_cost
+      new_pressure =
+        old_pressure - (new_power - old_power) * @power_cost
 
-      %PL{pl | power_level: new_power, pressure: new_pressure}
+      %PL{
+        pl
+        | power_level: new_power,
+          pressure: new_pressure
+      }
+    end
+
+    def add_power_level(
+      %PL{
+        power_level: old_power,
+        pressure: old_pressure
+      } = pl,
+      amount
+    )
+    when is_integer(amount) and amount <= -1 do
+
+      new_power =
+        (old_power + amount)
+        |> max(@min_power_level)
+
+      new_pressure =
+        old_pressure - (new_power - old_power) * @power_cost
+
+      %PL{
+        pl
+      | power_level: new_power,
+        pressure: new_pressure
+      }
     end
 
     def add_until_pressure(%PL{} = pl, 0, _), do: pl
@@ -154,9 +189,12 @@ defmodule AutoNuke.Operator.SteamFlow do
 
     axis =
       ControlAxis.new(
-        kp: 0.3,
-        ki: 0.03,
-        # kd: 0.015,
+        kp: 0.15,
+        ki: 0.02,
+        # Opting out the kd value below helped to reduce the instability of the MSCV
+        # generating power. It now swings less wildly. To restore to default, uncomment
+        # the kd function. Change made 23 December 2026.
+        # kd: 0.05,
         to_value_fn: &Function.identity/1,
         offset: initial,
         initial_value: initial
@@ -300,7 +338,8 @@ defmodule AutoNuke.Operator.SteamFlow do
 
   @impl true
   def handle_info({:steam_flow_control, :backoff}, %State{} = state) do
-    new_flow_control = current_flow_limited_power(state) - 1
+    new_flow_control =
+      max(current_flow_limited_power(state) - 1, 0)
 
     if state.flow_control != new_flow_control do
       Logger.notice(@log_prefix <> "Flow control: Backing off to #{new_flow_control}.")
@@ -361,12 +400,30 @@ defmodule AutoNuke.Operator.SteamFlow do
       turbine_count = Enum.count(old_turbines)
       total_power = axis_to_total_power(value, turbine_count)
 
+      IO.inspect(%{
+        ratio: ratio,
+        target: target,
+        total_power: total_power,
+        supply_kw: supply_kw
+      })
+
       case update_power_levels(old_turbines, total_power, boost_mode, state.flow_control) do
         {:ok, new_turbines} ->
           {axis, new_turbines}
 
+        #{:error, :at_max, max_total_power, new_turbines} ->
+        #  max_axis = total_power_to_axis(max_total_power, turbine_count)
+
         {:error, :at_max, max_total_power, new_turbines} ->
+          IO.inspect(%{
+            requested_total_power: total_power,
+            max_total_power: max_total_power,
+            flow_control: state.flow_control,
+            boost_mode: boost_mode
+          }, label: "TURBINE POWER LIMIT")
+          
           max_axis = total_power_to_axis(max_total_power, turbine_count)
+
           {axis |> ControlAxis.clamp(max_axis), new_turbines}
       end
     end)
@@ -541,7 +598,22 @@ defmodule AutoNuke.Operator.SteamFlow do
       |> Enum.sum_by(&API.SteamGen.get_outlet/1)
 
     remaining = (@min_steam - unmanaged_steam) |> max(0.0)
-    per_turbine = remaining / count
+    # EXPERIMENTAL: Limit per_turbine minimum steam target
+    # to the equivalent of one-third of the original total.
+    # Put in 24 December 2026.
+    # Copilot Comments:
+    # CUSTOM MODIFICATION:
+    # Prevent a single managed turbine from inheriting the
+    # entire 55-unit plant-wide minimum steam requirement.
+    #
+    # Original:
+    # per_turbine = remaining / count
+    #
+    # Experimental limit: 55 / 3 = 18.33 per turbine.
+    # Preserves existing three-loop behavior.
+    #
+    # Revert by restoring the original calculation.
+    per_turbine = min(remaining / count, @min_steam / 3)
     turbines |> Enum.map(&Turbine.set_min_steam(&1, per_turbine))
   end
 

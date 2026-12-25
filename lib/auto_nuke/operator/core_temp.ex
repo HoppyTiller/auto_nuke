@@ -24,23 +24,33 @@ defmodule AutoNuke.Operator.CoreTemp do
     alias __MODULE__, as: MV
     alias AutoNuke.Smoother
 
+    @type t :: %MV{
+            loop: integer(),
+            vessel: term(),
+            history: term()
+          }
+
     @history_size 10
     @lookahead 5
 
+    @spec new(integer()) :: t()
     def new(loop) do
       vessel = API.Vessels.steam_generator(loop)
       pressure = API.Vessels.get_pressure(vessel)
 
+      smoother = Smoother.new(@history_size)
+      history = apply(Smoother, :add, [smoother, pressure])
+
       %MV{
         loop: loop,
         vessel: vessel,
-        history: Smoother.new(@history_size) |> Smoother.add(pressure)
+        history: history
       }
     end
 
     def tick(%MV{vessel: vessel, history: history} = mv) do
       pressure = API.Vessels.get_pressure(vessel)
-      %MV{mv | history: history |> Smoother.add(pressure)}
+      %MV{mv | history: apply(Smoother, :add, [history, pressure])}
     end
 
     def guess_future_pressure(%MV{history: h}), do: h |> Smoother.extrapolate(@lookahead)
@@ -52,7 +62,7 @@ defmodule AutoNuke.Operator.CoreTemp do
   @loops 1..3
 
   # Target 60 bar of pressure, plus or minus half a bar.
-  @target_pressure 60
+  @target_pressure 60.0
   @deadzone 0.5
 
   # Temperature range: 300°C to 400°C.

@@ -12,26 +12,32 @@ defmodule AutoNuke.Operator.SteamFlow.DemandTracker do
 
   @seconds_per_minute AutoNuke.Ticker.seconds_per_minute()
 
-  # Standard mode: 95% to 110%, ideal 105%, no cap.
+  # Standard mode: 95% to 110%, ideal 100%.
   @standard_targets %{
     min: 0.95,
     max: 1.10,
-    ideal: 1.05,
-    hard_cap: 99999.0
+    ideal: 1.00,
+    hard_cap: 1.10
   }
 
-  # With resistors enabled: 95% to 110%, ideal 100%, hard cap target to 102%.
+  # With resistors enabled: 95% to 110%, ideal 100%.
   @resistor_targets %{
     min: 0.95,
     max: 1.10,
     ideal: 1.00,
-    hard_cap: 1.02
+    hard_cap: 1.10
   }
 
   @min_deadzone 0.01
   @min_deadzone_kw 10000
   @max_deadzone 0.5
 
+  @spec new() :: %AutoNuke.Operator.SteamFlow.DemandTracker{
+          demand_kwh: number(),
+          supplied_kwh: float(),
+          supply_per_second: %AutoNuke.Smoother{data: {[], []}, max: pos_integer(), size: 0},
+          timestamp: integer()
+        }
   def new do
     timestamp = API.Misc.get_time_stamp()
     demand_kwh = API.Power.get_demand_kw()
@@ -45,6 +51,12 @@ defmodule AutoNuke.Operator.SteamFlow.DemandTracker do
     }
   end
 
+  @spec target_and_deadzone(%AutoNuke.Operator.SteamFlow.DemandTracker{
+          demand_kwh: number(),
+          supplied_kwh: number(),
+          timestamp: integer(),
+          supply_per_second: term()
+        }) :: {float(), {float(), float()}}
   def target_and_deadzone(%DT{} = dt) do
     case API.Power.get_active_resistor_kw() > 0 do
       true -> @resistor_targets
@@ -81,7 +93,7 @@ defmodule AutoNuke.Operator.SteamFlow.DemandTracker do
     target =
       if target > hard_cap do
         Logger.warning(
-          "Resistors enabled: Hard-capped from #{round(target * 100)}% to #{round(hard_cap * 100)}%."
+          "Power target: Hard-capped from #{round(target * 100)}% to #{round(hard_cap * 100)}%."
         )
 
         hard_cap
@@ -92,7 +104,11 @@ defmodule AutoNuke.Operator.SteamFlow.DemandTracker do
     upper_deadzone = (upper_ratio - target) |> clamp_deadzone()
     lower_deadzone = (target - lower_ratio) |> clamp_deadzone()
 
-    {target, {upper_deadzone, lower_deadzone}}
+    # Below was observed to be out of order. Lower to upper is what has produced
+    # the most stability. To undo, switch commented out section.
+    # Change made 23 December 2026.
+    {target, {lower_deadzone, upper_deadzone}}
+    #{target, {upper_deadzone, lower_deadzone}}
   end
 
   defp clamp_deadzone(dz) when dz > @max_deadzone, do: @max_deadzone

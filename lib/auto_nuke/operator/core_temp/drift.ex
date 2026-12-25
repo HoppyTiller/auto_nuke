@@ -12,7 +12,7 @@ defmodule AutoNuke.Operator.CoreTemp.Drift do
     {end_time, opts} = pop_end_time(opts, start_time)
     {start_temp, opts} = Map.pop(opts, :start_temp, :current)
     {end_temp, opts} = Map.pop!(opts, :end_temp)
-    unless Enum.empty?(opts), do: raise("Unknown Drift options: #{inspect(opts)}")
+    if !Enum.empty?(opts), do: raise("Unknown Drift options: #{inspect(opts)}")
 
     drift = %Drift{
       start_time: start_time,

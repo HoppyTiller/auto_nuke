@@ -34,7 +34,7 @@ defmodule AutoNuke.TaskUI.ProgressBar do
         end
       end)
 
-    unless Enum.empty?(opts), do: raise("Unknown options: #{inspect(opts)}")
+    if !Enum.empty?(opts), do: raise("Unknown options: #{inspect(opts)}")
 
     prefix =
       case label do

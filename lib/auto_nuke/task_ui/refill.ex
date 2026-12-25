@@ -6,7 +6,7 @@ defmodule AutoNuke.TaskUI.Refill do
     {pump, opts} = Keyword.pop!(opts, :pump)
     {target, opts} = Keyword.pop!(opts, :target_level)
 
-    unless Enum.empty?(opts) do
+    if !Enum.empty?(opts) do
       raise "Unknown options: #{inspect(opts)}"
     end
 

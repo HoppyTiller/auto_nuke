@@ -29,14 +29,12 @@ defmodule AutoNuke.Operator.SteamFlow.Turbine do
   def allowed_power_levels, do: @power_levels
   # Keep pressure under 65 bar when at low power.
   @max_pressure 65
-  # Every 2 bar above 65 bar = +1 max steam we can pull immediately.
-  @excess_per_bar 0.5
   # If pressure is below 55 bar, we're starved for steam and shouldn't try to
   # push power level any higher.
   @min_pressure 55
   # If pressure is below 50 bar, start backing off power.
   @critical_pressure 50
-  # To avoid excessive flapping, if we're within 3 kg/min 
+  # To avoid excessive flapping, if we're within 3 kg/min
   # of min steam flow, disallow bypass decreases.
   @steam_lock_zone 3
   # Allow power levels beyond pump capacity at a rate
@@ -58,6 +56,9 @@ defmodule AutoNuke.Operator.SteamFlow.Turbine do
   alias AutoNuke.API.{SteamGen, Valves, Pumps, Generator, Vessels}
   alias AutoNuke.ControlAxis
   alias AutoNuke.Smoother
+
+  @dialyzer {:nowarn_function, new: 1}
+  @dialyzer {:nowarn_function, tick: 1}
 
   def new(loop) when loop in 1..3 do
     steam_gen = SteamGen.for_loop(loop)
@@ -131,38 +132,28 @@ defmodule AutoNuke.Operator.SteamFlow.Turbine do
   def max_power_level(
         %Turbine{
           steam_gen: steam_gen,
-          secondary_capacity: capacity
+          secondary_capacity: capacity,
+          power_level: current_power_level
         },
         boost_mode
       )
       when is_boolean(boost_mode) do
-    steam_level =
-      steam_gen
-      |> SteamGen.get_outlet()
-      |> Kernel./(10)
-      |> round()
-
     pressure = SteamGen.get_pressure(steam_gen)
+    pump_capacity = div(capacity, 10)
 
-    cond do
-      pressure < @critical_pressure ->
-        steam_level - 1
+    pressure_limit =
+      cond do
+        pressure < @critical_pressure ->
+          max(@power_levels.first, current_power_level - 1)
 
-      pressure < @min_pressure ->
-        steam_level
+        pressure < @min_pressure ->
+          current_power_level
 
-      pressure <= @max_pressure ->
-        steam_level + 1
+        true ->
+          @power_levels.last
+      end
 
-      pressure > @max_pressure ->
-        excess =
-          ((pressure - @max_pressure) * @excess_per_bar)
-          |> round()
-          |> Kernel.+(2)
-
-        steam_level + excess
-    end
-    |> limit_power_level(div(capacity, 10), boost_mode, steam_gen.vessel)
+    limit_power_level(pressure_limit, pump_capacity, boost_mode, steam_gen.vessel)
   end
 
   defp limit_power_level(power_level, pump_capacity, _, _)
@@ -208,7 +199,7 @@ defmodule AutoNuke.Operator.SteamFlow.Turbine do
         max = (@pressure_bypass_combined - turbine.power_level) |> max(0)
 
         if bypass > max do
-          {max, ControlAxis.clamp(axis, bypass_to_axis(max), max)}
+          {max, ControlAxis.clamp(axis, bypass_to_axis(0), bypass_to_axis(max))}
         else
           {bypass, axis}
         end

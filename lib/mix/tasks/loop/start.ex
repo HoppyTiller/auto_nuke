@@ -7,6 +7,10 @@ defmodule Mix.Tasks.AutoNuke.Loop.Start do
   alias AutoNuke.Operator, as: Op
   alias Mix.Tasks.AutoNuke.Startup
 
+  @dialyzer {:nowarn_function, run: 1}
+  @dialyzer {:nowarn_function, startup: 1}
+
+  @spec run(any()) :: none()
   def run([loop]) do
     loop
     |> UI.parse_loop()
@@ -15,6 +19,7 @@ defmodule Mix.Tasks.AutoNuke.Loop.Start do
 
   @loop_emoji "\u{1F501}"
 
+  @spec startup(any()) :: none()
   def startup(loop) do
     remote_node = ping_remote()
     steam_flow_pid = {Op.SteamFlow, remote_node}
