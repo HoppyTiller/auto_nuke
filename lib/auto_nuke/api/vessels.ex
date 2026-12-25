@@ -84,7 +84,7 @@ defmodule AutoNuke.API.Vessels do
       short_name: "Retention Tank",
       capacity: 40_000,
       gauge_units: "%",
-      volume_key: "VACUUM_RETENTION_TANK_VOLUME",
+      # volume_key: "VACUUM_RETENTION_TANK_VOLUME",
       pressure_key: "VACUUM_RETENTION_TANK_PRESSURE",
       valve_panel_key: "Condenser Retention Tank"
     }

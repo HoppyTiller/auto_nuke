@@ -9,8 +9,6 @@ defmodule AutoNuke.API.Pzr do
   def get_pressure, do: Vessels.get_pressure(@pzr)
 
   def get_thermostat_enabled? do
-    API.get_json("AO_AGENT_DIAGNOSTICS_JSON")
-    |> Map.fetch!("pressurizer_state")
-    |> Map.fetch!("auto_thermostat")
+    API.get_boolean("PRESSURIZER_HEATERS_ON")
   end
 end
