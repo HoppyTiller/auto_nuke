@@ -123,10 +123,13 @@ defmodule Mix.Tasks.AutoNuke.Shutdown do
         name,
         "DISABLE",
         remote_fn(node, fn ->
-          !(Process.whereis(module) in PubSub.subscribers(:ticker))
+          case unsubscribe_remote(module) do
+            :ok -> true
+            _ -> false
+          end
         end),
         remote_fn(node, fn ->
-          PubSub.unsubscribe(module, :ticker)
+          unsubscribe_remote(module)
         end)
       )
     end)
@@ -395,6 +398,14 @@ defmodule Mix.Tasks.AutoNuke.Shutdown do
 
     receive do
       {:remote, ^ref, result} -> result
+    end
+  end
+
+  defp unsubscribe_remote(module) do
+    if function_exported?(module, :unsubscribe, 1) do
+      apply(module, :unsubscribe, [:ticker])
+    else
+      :ok
     end
   end
 

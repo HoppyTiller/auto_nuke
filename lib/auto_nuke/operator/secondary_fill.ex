@@ -19,9 +19,12 @@ defmodule AutoNuke.Operator.SecondaryFill do
   alias AutoNuke.API.{SteamGen, Pumps, Vessels}
   alias AutoNuke.Time, as: ANTime
 
-  # Target between 45% and 55% fill.
-  @fill_target_min 0.45
-  @fill_target_max 0.55
+  # Target between 60% and 70% fill.
+  @fill_target_min 0.60
+  # AO complains of the secondary fill being over 65 percent. Previous value
+  # was 70. I have reduced it to 65 to see if it'll stabilize.
+  # Change made 24 December 2026.
+  @fill_target_max 0.65
   # Outside this range, adjust pump speed by 1, until reaching 50%.
   @fill_target_pump_adjust 1
   # Keep fill between 30% and 70%.

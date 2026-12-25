@@ -66,7 +66,7 @@ defmodule AutoNuke.TaskUI do
       IO.write(["\r", emoji(:pointing), "  ", line])
       set.()
       Process.sleep(500)
-      wait_loop(line, check)
+      wait_loop(line, check, set)
     end
   end
 
@@ -97,17 +97,31 @@ defmodule AutoNuke.TaskUI do
   def log_to_file(file) do
     file = Path.expand(file)
 
-    :logger.remove_handler(:default)
+    remove_logger_handler(:default)
+    remove_logger_handler(:startup_handler)
 
-    :logger.add_handler(
-      :startup_handler,
-      :logger_std_h,
-      %{
-        config: %{file: String.to_charlist(file)},
-        formatter: {AutoNuke.LogFormatter, nil},
-        level: :debug
-      }
-    )
+    handler_config = %{
+      config: %{type: :file, file: String.to_charlist(file)},
+      formatter: {AutoNuke.LogFormatter, nil},
+      level: :debug
+    }
+
+    case apply(:logger, :add_handler, [:startup_handler, :logger_std_h, handler_config]) do
+      :ok -> :ok
+      {:error, reason} -> {:error, reason}
+      other -> {:error, {:unexpected_logger_result, other}}
+    end
+  rescue
+    error -> {:error, error}
+  end
+
+  defp remove_logger_handler(handler) do
+    case :logger.remove_handler(handler) do
+      :ok -> :ok
+      {:error, _reason} -> :ok
+    end
+  rescue
+    _error -> :ok
   end
 
   def parse_loop("1"), do: 1
@@ -128,19 +142,22 @@ defmodule AutoNuke.TaskUI do
   defp parse_many(arg, rx, fun) do
     cond do
       arg == "all" ->
-        1..3
+        Range.new(1, if(rx == "[1-9]", do: 9, else: 3))
 
       arg =~ ~r/^#{rx}$/ ->
         [fun.(arg)]
 
       match = Regex.run(~r/^(#{rx})\.\.(#{rx})$/, arg) ->
         [_, first, last] = match
-        fun.(first)..fun.(last)
+        Range.new(fun.(first), fun.(last))
 
       String.contains?(arg, ",") ->
         arg
         |> String.split(",")
         |> Enum.flat_map(&parse_many(&1, rx, fun))
+
+      true ->
+        []
     end
     |> Enum.uniq()
     |> Enum.sort()

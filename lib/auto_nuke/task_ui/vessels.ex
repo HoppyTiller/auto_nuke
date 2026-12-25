@@ -6,7 +6,7 @@ defmodule AutoNuke.TaskUI.Vessels do
   def fill_wait(%Vessel{} = vessel, opts) do
     {percent, opts} = Keyword.pop(opts, :percent)
     {gauge_level, opts} = Keyword.pop(opts, :gauge_level)
-    unless Enum.empty?(opts), do: raise("Unknown options: #{inspect(opts)}")
+    if !Enum.empty?(opts), do: raise("Unknown options: #{inspect(opts)}")
 
     cond do
       is_nil(percent) == is_nil(gauge_level) ->

@@ -75,7 +75,7 @@ defmodule AutoNuke.TaskUI.Valves do
 
   def set(%OrderedValve{} = valve, target, opts \\ []) do
     {wait?, opts} = Keyword.pop(opts, :wait, true)
-    unless Enum.empty?(opts), do: raise("Unknown options: #{inspect(opts)}")
+    if !Enum.empty?(opts), do: raise("Unknown options: #{inspect(opts)}")
 
     action =
       case target do

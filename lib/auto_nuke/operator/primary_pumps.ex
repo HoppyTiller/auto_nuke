@@ -15,11 +15,15 @@ defmodule AutoNuke.Operator.PrimaryPumps do
 
   # Allowed pump speeds.
   # I'm told that above 50% is useless, plus there's the "keep pumps below 50%" objective.
-  @pump_speeds 5..49
+
+  # Adjusted the allowable pump values to run between 10 and 100 percent.
+  # Below 7 percent causes the alarm to sound as that is considered only
+  # permissible in Shutdown mode. Change made 24 December 2026.
+  @pump_speeds 10..100
   def speed_range, do: @pump_speeds
   # Scale pumps from min speed at @temp_min, to max speed at @temp_max.
-  @temp_min 300
-  @temp_max 400
+  @temp_min 306
+  @temp_max 360
   # Apply a deadband to limit oscillation.
   # Calculated speed needs to differ from current speed by
   # at least this much for any change to occur.

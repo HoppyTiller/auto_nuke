@@ -72,7 +72,7 @@ defmodule Mix.Tasks.AutoNuke.Refill.Internal do
       |> Enum.filter(fn {_, {open, full}} -> open && !full end)
       |> Enum.map(fn {tank, _} -> tank end)
 
-    unless Enum.empty?(active_tanks) do
+    if !Enum.empty?(active_tanks) do
       UI.ProgressBar.wait(
         config: UI.ProgressBar.Config.percent(2, ceil(@target_percent)),
         label: label,

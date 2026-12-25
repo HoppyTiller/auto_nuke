@@ -24,13 +24,13 @@ defmodule Mix.Tasks.AutoNuke.Startup do
   # Wait for this temperature before starting turbines:
   @turbine_temp 300
   # Prior to turbine startup, set bypass to achieve 60 bar:
-  @bypass_target_pressure 60
+  @bypass_target_pressure 60.0
   # To start turbines, set MSCV to this value while we close the bypass.
   # Once that's done, SteamFlow will take over MSCV and bypass control.
   @startup_mscv 10
 
   # Start primary pumps at this speed:
-  @startup_primary_speed Op.PrimaryPumps.speed_range().first
+  @startup_primary_speed 57
   # Start cooling pumps at this speed:
   @startup_cooling_speed 50
   # Need at least this % in the retention tank before we start the vacuum pump:
@@ -38,7 +38,7 @@ defmodule Mix.Tasks.AutoNuke.Startup do
   # The reason we don't use 50% is that we'll already have the retention tank
   # process running and targeting 50%, and it might linger around 49%.
 
-  # To get reactor up to temperature, increase 
+  # To get reactor up to temperature, increase
   # the core temperature target by 1°C per second.
   @core_temp_increase 1 / AutoNuke.Ticker.ticks_per_second()
   # Clamp this at 10°C above the current actual temperature.
@@ -218,7 +218,7 @@ defmodule Mix.Tasks.AutoNuke.Startup do
 
     pumps = loops |> Enum.map(&API.Pumps.primary/1)
     pumps |> Enum.each(&UI.Pumps.start/1)
-    unless is_nil(speed), do: pumps |> Enum.each(&UI.Pumps.set_speed(&1, speed, wait: false))
+    if not is_nil(speed), do: pumps |> Enum.each(&UI.Pumps.set_speed(&1, speed, wait: false))
   end
 
   defp start_condenser do
@@ -362,7 +362,7 @@ defmodule Mix.Tasks.AutoNuke.Startup do
     cores
     |> Enum.each(fn core ->
       UI.wait("BAY #{core}: Fuel Temperature Gauge", "CONFIRM ACTIVE", fn ->
-        API.get_float("CORE_FUEL_#{core}_TEMPERATURE") > 20
+        API.get_float("CORE_FUEL_#{core}_TEMPERATURE") > 1
       end)
     end)
   end
